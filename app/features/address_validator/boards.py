@@ -102,6 +102,27 @@ def boards():
             },
             "labels": {"done": "Done", "stuck": "Stuck"},
         },
+        # Vendors' Leads - Address Master Board (Dev Sandbox). Same address column IDs as
+        # the original; its own flag and location columns. No Land text column and no
+        # address status column (so no Done/Stuck is written).
+        "5108088472": {
+            "columns": {
+                "full_address":   "text_mkw9pw3m",    # ✅Vollständige Adresse — TRIGGER (mode "address")
+                "address_line_1": "text_mkw9v8an",    # ✅Adresszeile 1        — TRIGGER (mode "fields")
+                "address_line_2": "text_mkw9et45",    # ✅Adresszeile 2        — HERE's Ortsteil, only when empty
+                "postcode":       "text_mkxqtbr0",    # ✅Postleitzahl         — TRIGGER (mode "fields")
+                "city":           "text_mkyw1a7a",    # ✅Ort
+                "district":       "text_mkx4mpvc",    # ✅Landkreis
+                "state":          "text_mkx5m5c3",    # ✅Bundesland
+                "country":        None,               # no Land text column on this board
+                "country_flag":   "country_mm2gpw2y", # ✅Land (country column, flag)
+                "latitude":       "numeric_mkw9x7h5", # ✅Breitengrad
+                "longitude":      "numeric_mkw94cck", # ✅Längengrad
+                "location":       "location_mm2mvwzr",
+                "status":         None,
+            },
+            "labels": {"done": "Done", "stuck": "Stuck"},
+        },
     }
 
 

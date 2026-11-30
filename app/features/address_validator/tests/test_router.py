@@ -347,6 +347,41 @@ def test_validate_searches_worldwide_without_any_country(board):
     assert board.here_queries[0]["in"] is None
 
 
+# ---------- Vendors' Leads - Address Master Board: own flag/location, no Land text, no status ----------
+
+VENDORS_LEADS = "5108088472"
+VENDORS_FLAG = "country_mm2gpw2y"
+VENDORS_LOCATION = "location_mm2mvwzr"
+
+
+@pytest.mark.parametrize("path", [FILL, VALIDATE])
+def test_vendors_leads_board_is_filled_with_its_own_columns(board, path):
+    board.new_item({"text_mkw9pw3m": FULL, "text_mkw9v8an": "Borsigstraße 15", "text_mkxqtbr0": "51381"},
+                   board_id=VENDORS_LEADS)
+    assert post(board, path).status_code == 200
+
+    assert board.text("text_mkyw1a7a") == "Leverkusen"
+    assert board.text(VENDORS_FLAG) == "Germany"
+    assert any(VENDORS_LOCATION in m for m in board.mutations)
+    written = {key for m in board.mutations for key in m}
+    assert not written & {DELETED_LAND, FLAG, "color_mm0851fj"}
+
+
+def test_vendors_leads_board_searches_in_the_country_of_its_flag(board):
+    board.new_item({"text_mkw9v8an": "Borsigstraße 15", "text_mkxqtbr0": "51381", VENDORS_FLAG: "Germany"},
+                   board_id=VENDORS_LEADS)
+    post(board, VALIDATE)
+
+    assert board.here_queries[0]["in"] == "countryCode:DEU"
+
+
+def test_stuck_on_the_vendors_leads_board_writes_nothing(board):
+    board.new_item({"text_mkw9pw3m": "Nowhere 1, 00000 Nirgendwo"}, board_id=VENDORS_LEADS)
+    assert post(board, FILL).status_code == 200
+
+    assert board.mutations == []
+
+
 @pytest.mark.parametrize("country, alpha3", [("Pakistan", "PAK"), ("PK", "PAK"), ("germany", "DEU"),
                                              ("", ""), ("Atlantis", "")])
 def test_a_monday_country_name_or_code_becomes_heres_code(country, alpha3):

@@ -8,15 +8,16 @@ from .conftest import FULL, HERE_BORSIG
 
 def test_parse_full_address_client_sheet_format():
     assert here.parse_full_address("Boschstraat 10, 6442, Pb Brunssum, Brunssum, Limburg, Niederlande") == \
-        {"query": "Boschstraat 10, 6442 PB Brunssum", "postcode": "6442 PB", "cc": "NLD"}
+        {"query": "Boschstraat 10, 6442 PB Brunssum", "postcode": "6442 PB", "cc": "NLD", "street": "Boschstraat 10"}
     assert here.parse_full_address("Urmonderbaan, 22, 6167, Rd Sittard-Geleen, Sittard-Geleen, Limburg, Niederlande") == \
-        {"query": "Urmonderbaan 22, 6167 RD Sittard-Geleen", "postcode": "6167 RD", "cc": "NLD"}
+        {"query": "Urmonderbaan 22, 6167 RD Sittard-Geleen", "postcode": "6167 RD", "cc": "NLD",
+         "street": "Urmonderbaan 22"}
     assert here.parse_full_address("Borsigstraße 15, 51381, Leverkusen, Leverkusen, North Rhine-Westphalia, Deutschland") == \
-        {"query": "Borsigstraße 15, 51381 Leverkusen", "postcode": "51381", "cc": "DEU"}
+        {"query": "Borsigstraße 15, 51381 Leverkusen", "postcode": "51381", "cc": "DEU", "street": "Borsigstraße 15"}
 
 
 def test_parse_full_address_free_text_fallback():
-    assert here.parse_full_address(FULL) == {"query": FULL, "postcode": "", "cc": "DEU"}
+    assert here.parse_full_address(FULL) == {"query": FULL, "postcode": "", "cc": "DEU", "street": "Borsigstraße 15"}
 
 
 def test_postcodes_match():

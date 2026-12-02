@@ -32,6 +32,13 @@ STATE_EN = {
 # DE/AT/CH/BE/LU (4–5 digits) or NL ("6442" / "6442 PB").
 POSTCODE_RE = re.compile(r"[0-9]{4,5}|[0-9]{4}\s?[A-Za-z]{2}")
 
+# The house number at the end of a street line, as typed: "10", "12a", "10-12", "15–17",
+# "10 - 12", "3/5", "10/1". Groups: first number, its letter, separator, second number.
+HOUSE_NUMBER_RE = re.compile(r"(?<![\w-])(\d+)\s*([A-Za-z])?(?:\s*([-–—/])\s*(\d+)\s*[A-Za-z]?)?\s*$")
+
+# A wider range than this ("10-500") is treated as a typo: HERE's number is used, as before.
+MAX_HOUSE_NUMBER_RANGE = 20
+
 
 def country_code_for(country_name):
     return COUNTRY_CODES.get(str(country_name or "").strip().lower(), "")
@@ -56,6 +63,9 @@ def parse_full_address(text):
     The client sheet format 'street, [house], postcode, city, district, state, country'
     is parsed like here.py does, so HERE gets a clean 'street, postcode city' query.
     Anything else is sent to HERE as free text.
+
+    `street` is the street line as the user typed it (free text: the part before the
+    first comma), so their house number can be kept (keep_house_number).
     """
     raw = str(text or "").strip()
     parts = [p.strip() for p in raw.split(",") if p.strip()]
@@ -71,9 +81,52 @@ def parse_full_address(text):
         if cc == "NLD" and re.fullmatch(r"[0-9]{4}", postcode) and m:
             postcode = f"{postcode} {m.group(1).upper()}"
             city = m.group(2)
-        return {"query": f"{street}, {postcode} {city}", "postcode": postcode, "cc": cc}
+        return {"query": f"{street}, {postcode} {city}", "postcode": postcode, "cc": cc, "street": street}
 
-    return {"query": raw, "postcode": "", "cc": cc}
+    return {"query": raw, "postcode": "", "cc": cc, "street": parts[0] if parts else ""}
+
+
+def _norm_house_number(s):
+    return re.sub(r"\s+", "", str(s or "")).replace("–", "-").replace("—", "-").lower()
+
+
+def keep_house_number(user_line, here_street, here_number):
+    """
+    HERE knows single buildings only: for "Jean-Vogel-Straße 10-12" it answers 10, and
+    for "Hauptstraße 12a" it may answer 12. Writing HERE's line would cut a correct
+    address, so the user's house number is kept when HERE's number is part of it.
+
+    Returns HERE's street + the user's house number, or None to use HERE's line as
+    before: a plain number ("20" when HERE says 10), a range HERE's number is not in,
+    a range wider than MAX_HOUSE_NUMBER_RANGE, no house number typed, or the same
+    number HERE has. A house number never makes an item Stuck.
+    """
+    m = HOUSE_NUMBER_RE.search(str(user_line or ""))
+    if not m or not here_street:
+        return None
+    first, letter, separator, second = m.groups()
+    user_number = m.group(0).strip()
+    if _norm_house_number(user_number) == _norm_house_number(here_number):
+        return None
+    if not separator and not letter:
+        return None  # a plain number: HERE decides, as before
+
+    first = int(first)
+    if separator and second is not None:
+        second = int(second)
+        if separator == "/" and second <= first:
+            numbers = {first}  # "10/1": building 1 of number 10, not a range
+        elif 0 < second - first <= MAX_HOUSE_NUMBER_RANGE:
+            numbers = set(range(first, second + 1))
+        else:
+            return None  # "10-500", "12-10": not a believable range
+    else:
+        numbers = {first}  # "12a"
+
+    here_digits = re.match(r"\d+", str(here_number or ""))
+    if here_digits is None or int(here_digits.group()) in numbers:
+        return f"{here_street} {user_number}"
+    return None  # HERE found another building: its answer is used, as before
 
 
 def postcodes_match(user_postcode, here_postcode):
@@ -104,6 +157,8 @@ def map_here_item(item):
     scoring = item.get("scoring") or {}
     return {
         "address_line_1": " ".join(p for p in (ad.get("street"), ad.get("houseNumber")) if p),
+        "street":    ad.get("street") or "",       # the two parts of address_line_1, for keep_house_number
+        "house_number": ad.get("houseNumber") or "",
         "address_line_2": ad.get("district") or "",  # Ortsteil; only boards that map the column get it
         "postcode":  ad.get("postalCode") or "",
         "city":      ad.get("city") or "",
@@ -142,4 +197,8 @@ def geocode(query, country_code=None):
         raise RuntimeError(f"HERE API error: HTTP {err.code} {body[:200]}") from None
 
     items = data.get("items") or []
-    return map_here_item(items[0]) if items else None
+    if not items:
+        return None
+    addr = map_here_item(items[0])
+    addr["here_response"] = data  # HERE's whole answer, for the log (service.log_here_result); never written
+    return addr

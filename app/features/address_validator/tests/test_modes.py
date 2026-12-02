@@ -7,7 +7,7 @@ import pytest
 from app.features.address_validator import service
 from app.features.address_validator.boards import boards, get_board_config
 
-from .conftest import BOARD_ID, C, FULL, LOCATION_ORIGINAL_BOARD, ORIGINAL_BOARD_ID, TOKEN
+from .conftest import BOARD_ID, C, FULL, HERE_BORSIG, LOCATION_ORIGINAL_BOARD, ORIGINAL_BOARD_ID, TOKEN
 
 
 def run(payload, mode=None):
@@ -239,8 +239,28 @@ def test_old_logs_wording_is_kept(board, caplog):
 
     messages = [r.getMessage() for r in caplog.records if r.name == "address_validator"]
     assert messages[0] == f'Item 111 [address]: HERE query "{FULL}" in DEU'
-    assert messages[1].startswith("Item 111 [address]: Complete (houseNumber PA, score 1; ")
-    assert messages[2] == "Item 111 [fields]: ignoring — no address input changed since this app's last write."
+    assert messages[1] == ('Item 111 [address]: HERE found "Borsigstraße 15, 51381 Leverkusen, Deutschland" '
+                           '(postcode 51381; houseNumber PA, score 1)')
+    assert messages[2].startswith("Item 111 [address]: Complete (houseNumber PA, score 1; ")
+    assert messages[3] == "Item 111 [fields]: ignoring — no address input changed since this app's last write."
+
+
+def test_heres_answer_is_logged_short(board, caplog):
+    caplog.set_level("INFO", logger="address_validator")
+    board.new_item({C["address_line_1"]: "Borsigstraße 15", C["postcode"]: "99999"})
+    r = run(board.block_payload(), "fields")  # Stuck: postcode mismatch - HERE's answer is still logged
+    assert "Postcode mismatch" in r["reason"]
+
+    record = next(r for r in caplog.records if "HERE found" in r.getMessage())
+    assert record.payload["here"] == {
+        "label": "Borsigstraße 15, 51381 Leverkusen, Deutschland",
+        "resultType": "houseNumber",
+        "houseNumberType": "PA",
+        "street": "Borsigstraße", "houseNumber": "15", "postalCode": "51381", "district": "Wiesdorf",
+        "city": "Leverkusen", "county": "Leverkusen", "state": "Nordrhein-Westfalen", "countryCode": "DEU",
+        "position": HERE_BORSIG["position"],
+        "queryScore": 1,
+    }
 
 
 def test_the_dev_sandbox_board_has_its_own_location_and_ignores_the_original_boards_overrides(monkeypatch):

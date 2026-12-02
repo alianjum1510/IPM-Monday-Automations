@@ -43,6 +43,38 @@ HERE_BORSIG = {
 
 FULL = "Borsigstraße 15, 51381 Leverkusen, Deutschland"
 
+
+def here_item(street, number, postcode, city, county, state, lat, lng):
+    """A HERE result for one building (HERE has no house-number ranges)."""
+    label = f"{street} {number}, {postcode} {city}, Deutschland"
+    return {
+        "title": label, "resultType": "houseNumber", "houseNumberType": "PA",
+        "address": {
+            "label": label, "countryCode": "DEU", "countryName": "Deutschland",
+            "state": state, "county": county, "city": city,
+            "street": street, "postalCode": postcode, "houseNumber": number,
+        },
+        "position": {"lat": lat, "lng": lng},
+        "scoring": {"queryScore": 0.95},
+    }
+
+
+# What HERE answers for the client's real range addresses: only the first building.
+HERE_STIEBLING = here_item("Jean-Vogel-Straße", "10", "44625", "Herne", "Herne",
+                           "Nordrhein-Westfalen", 51.5389, 7.2196)
+HERE_MESSINK = here_item("Berliner Straße", "109", "42929", "Wermelskirchen", "Rheinisch-Bergischer Kreis",
+                         "Nordrhein-Westfalen", 51.1395, 7.2161)
+HERE_SCHABERT = here_item("Laurenzistraße", "15", "96129", "Strullendorf", "Bamberg",
+                          "Bayern", 49.8445, 10.9722)
+
+# Fake HERE: the first key found in the query (lower case) picks the result.
+HERE_RESULTS = {
+    "borsig": HERE_BORSIG,
+    "jean-vogel": HERE_STIEBLING,
+    "berliner": HERE_MESSINK,
+    "laurenzi": HERE_SCHABERT,
+}
+
 # This feature alone, as the deployment serves it: proves it needs no other feature.
 client = TestClient(create_app([FEATURE]))
 
@@ -118,7 +150,8 @@ class FakeBoard:
             q = params.get("q", [None])[0]
             self.here_queries.append({"q": q, "in": params.get("in", [None])[0],
                                       "apiKey": params.get("apiKey", [None])[0]})
-            return FakeResponse({"items": [HERE_BORSIG] if "borsig" in q.lower() else []})
+            hit = next((r for key, r in HERE_RESULTS.items() if key in q.lower()), None)
+            return FakeResponse({"items": [hit] if hit else []})
         if url == "https://api.monday.com/v2":
             self.monday_tokens.append(req.headers.get("Authorization"))
             body = json.loads(req.data.decode("utf-8"))

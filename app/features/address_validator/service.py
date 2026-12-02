@@ -99,6 +99,45 @@ def compose_full_address(addr):
     return ", ".join(p for p in parts if p)
 
 
+def here_summary(response):
+    """The parts of HERE's answer worth reading: its address, match type, position and score.
+    Leaves out the bulky rest (mapView, access points, per-field scores)."""
+    top = ((response or {}).get("items") or [{}])[0]
+    address = top.get("address") or {}
+    keep = ("street", "houseNumber", "postalCode", "district", "city", "county", "state", "countryCode")
+    return {
+        "label": address.get("label"),
+        "resultType": top.get("resultType"),
+        "houseNumberType": top.get("houseNumberType"),
+        **{k: address[k] for k in keep if address.get(k)},
+        "position": top.get("position"),
+        "queryScore": (top.get("scoring") or {}).get("queryScore"),
+    }
+
+
+def log_here_result(item, mode, addr):
+    """What HERE answered, before any check or change - to see why a run ended as it did."""
+    log.info(f'Item {item["id"]} [{mode}]: HERE found "{addr.get("label")}" '
+             f'(postcode {addr.get("postcode") or "none"}; {addr.get("note")})',
+             extra=_payload(item["id"], mode, here=here_summary(addr.get("here_response"))))
+
+
+def apply_user_house_number(item, mode, addr, user_line):
+    """
+    Put the user's house number ("10-12", "12a") into HERE's result when HERE's single
+    number is part of it, so Address Line 1, Full Address and the location pin keep it.
+    """
+    line = here.keep_house_number(user_line, addr.get("street"), addr.get("house_number"))
+    if line:
+        here_line = addr["address_line_1"]
+        label = addr.get("label") or ""
+        if here_line and label.startswith(here_line):
+            addr["label"] = line + label[len(here_line):]  # "Jean-Vogel-Straße 10, 44625 Herne, …" → "… 10-12, …"
+        addr["address_line_1"] = line
+        log.info(f'Item {item["id"]} [{mode}]: kept house number "{line}" (HERE has "{here_line}")',
+                 extra=_payload(item["id"], mode, here_line=here_line, kept_line=line))
+
+
 def resolve_mode(changed_ids, item, cols, forced_mode=None):
     """Decide which mode this event is. Returns None to skip.
 
@@ -200,6 +239,7 @@ def process_from_address(item, board_id, board, token):
     addr = here.geocode(parsed["query"], parsed["cc"])
     if not addr:
         return mark_stuck(item, board_id, board, f'HERE found no match for "{full_address}"', "address", token)
+    log_here_result(item, "address", addr)
 
     if parsed["postcode"] and not here.postcodes_match(parsed["postcode"], addr["postcode"]):
         return mark_stuck(
@@ -208,6 +248,7 @@ def process_from_address(item, board_id, board, token):
             f"{addr['postcode'] or 'none'} ({addr['label']})",
             "address", token)
 
+    apply_user_house_number(item, "address", addr, parsed["street"])
     return finish(item, board_id, board, addr, ADDRESS_MODE_FIELDS, "address", token)
 
 
@@ -242,6 +283,7 @@ def process_from_fields(item, board_id, board, token):
     addr = here.geocode(query, cc)
     if not addr:
         return mark_stuck(item, board_id, board, f'HERE found no match for "{query}"', "fields", token)
+    log_here_result(item, "fields", addr)
 
     if not here.postcodes_match(postcode, addr["postcode"]):
         return mark_stuck(
@@ -249,6 +291,7 @@ def process_from_fields(item, board_id, board, token):
             f"Postcode mismatch — you entered {postcode} but HERE says {addr['postcode'] or 'none'} ({addr['label']})",
             "fields", token)
 
+    apply_user_house_number(item, "fields", addr, address_line_1)
     addr["full_address"] = compose_full_address(addr)
     return finish(item, board_id, board, addr, FIELDS_MODE_FIELDS, "fields", token)
 

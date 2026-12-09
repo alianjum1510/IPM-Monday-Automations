@@ -236,18 +236,22 @@ def test_the_other_features_routes_are_not_part_of_this_feature(board):
         assert client.post(path, json={}, headers=auth(path)).status_code == 404
 
 
-# ---------- Adresszeile 2 (Dev Sandbox board only) ----------
+# ---------- Address Line 2: BC's "Address 2" - never written (Kapil, 09.12.2026) ----------
 
 SANDBOX = "5099246179"
 LINE_2 = "text_mkw9et45"
 
 
-def test_fill_writes_the_ortsteil_to_address_line_2_on_the_sandbox_board(board):
-    board.new_item({"text_mkw9pw3m": FULL}, board_id=SANDBOX)
-    assert post(board, FILL).status_code == 200
+@pytest.mark.parametrize("board_id", [SANDBOX, "5094089644", "5108088472"])
+@pytest.mark.parametrize("path", [FILL, VALIDATE])
+def test_address_line_2_is_never_written(board, board_id, path):
+    """HERE has an Ortsteil ("Wiesdorf"); it used to land in Address Line 2 and from there in BC."""
+    board.new_item({"text_mkw9pw3m": FULL, "text_mkw9v8an": "Borsigstraße 15", "text_mkxqtbr0": "51381"},
+                   board_id=board_id)
+    assert post(board, path).status_code == 200
 
-    assert board.text(LINE_2) == "Wiesdorf"
-    assert board.text("text_mkw9v8an") == "Borsigstraße 15"
+    assert board.mutations, "the run did write its other columns"
+    assert all(LINE_2 not in m for m in board.mutations)
 
 
 def test_address_line_2_typed_by_hand_is_kept(board):
@@ -276,7 +280,6 @@ def test_board_without_a_status_column_is_filled_and_its_status_left_alone(board
     assert post(board, FILL).status_code == 200
 
     assert board.text("text_mkw9v8an") == "Borsigstraße 15"
-    assert board.text("text_mkw9et45") == "Wiesdorf"
     assert all(GET_SALES_AREA not in m for m in board.mutations)
 
 

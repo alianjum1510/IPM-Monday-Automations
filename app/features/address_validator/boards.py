@@ -1,5 +1,20 @@
-# Per-board column IDs and status labels. monday regenerates column IDs when a
+# Per-board column IDs, status labels and rules. monday regenerates column IDs when a
 # board is duplicated, so each board needs its own mapping.
+#
+# Rules (defaults in RULE_DEFAULTS):
+#   state_language   "de" writes "Nordrhein-Westfalen", "en" writes "North Rhine-Westphalia".
+#   country_language Land text column: "de" writes HERE's "Deutschland", "en" writes "Germany".
+#   user_values_win  True: a value a person typed is never replaced. HERE only fills empty
+#                    columns, supplies Lat/Lng/pin/flag, and a HERE answer whose city differs
+#                    from the typed City is rejected (Stuck). Complete Address is rebuilt from
+#                    the row's own columns, and only when it no longer matches Address Line 1 /
+#                    Postcode. A Complete Address typed in the board's format sets the columns.
+#                    False: the original behaviour - HERE's answer refreshes the columns.
+#   fill_province    False: HERE never fills Province (HERE has only "Solingen", the board wants
+#                    "Kreisfreie Stadt Solingen"; a wrong format would go to BC).
+#
+# Address Line 2 (text_mkw9et45 on the sandbox/vendor boards) is not mapped on purpose: it is
+# BC's "Address 2" (c/o, floor), and HERE has nothing for it.
 #
 # The old app read COLUMN_*_ID, DONE_STATUS_LABEL, STUCK_STATUS_LABEL and
 # DEFAULT_BOARD_ID at import time. Here they carry an ADDRESS_ prefix (the
@@ -31,7 +46,27 @@ SETTINGS = (
 )
 
 
+RULE_DEFAULTS = {
+    "state_language": "en",
+    "country_language": "de",
+    "user_values_win": False,
+    "fill_province": True,
+}
+
+# The vendor/BC boards (and their dev copy): people type the addresses, the validator must not
+# rewrite them (Kapil's report, 09.12.2026).
+VENDOR_RULES = {
+    "state_language": "de",
+    "user_values_win": True,
+    "fill_province": False,
+}
+
+
 def boards():
+    return {name: {**RULE_DEFAULTS, **config} for name, config in _boards().items()}
+
+
+def _boards():
     return {
         # Address Master Board (original). IDs can be overridden with the ADDRESS_COLUMN_*
         # settings; the live app sets the location column's id.
@@ -65,7 +100,6 @@ def boards():
             "columns": {
                 "full_address":   "text_mkw9pw3m",    # ✅Vollständige Adresse (legal) — TRIGGER (mode "address")
                 "address_line_1": "text_mkw9v8an",    # ✅Adresszeile 1 (Legal)        — TRIGGER (mode "fields")
-                "address_line_2": "text_mkw9et45",    # ✅Adresszeile 2 (Legal)        — HERE's Ortsteil, only when empty
                 "postcode":       "text_mkxqtbr0",    # ✅Postleitzahl (legal)         — TRIGGER (mode "fields")
                 "city":           "text_mkyw1a7a",    # ✅Ort
                 "district":       "text_mkx4mpvc",    # ✅Landkreis / Kreis (legal)
@@ -80,6 +114,7 @@ def boards():
                 "status":         "color_mm0851fj",   # Match Zipcode
             },
             "labels": {"done": "Done", "stuck": "Stuck"},
+            **VENDOR_RULES,
         },
         # ✅Sandbox Address Master Board (English columns). Same IDs as the original except
         # location. Its color_mm0851fj is "Get Sales Area" (one label, "Fetch Sales Area",
@@ -88,7 +123,6 @@ def boards():
             "columns": {
                 "full_address":   "text_mkw9pw3m",    # ✅Complete Address — TRIGGER (mode "address")
                 "address_line_1": "text_mkw9v8an",    # ✅Address Line 1   — TRIGGER (mode "fields")
-                "address_line_2": "text_mkw9et45",    # ✅Address Line 2   — HERE's Ortsteil, only when empty
                 "postcode":       "text_mkxqtbr0",    # ✅Postcode (text)  — TRIGGER (mode "fields")
                 "city":           "text_mkyw1a7a",    # ✅City
                 "district":       "text_mkx4mpvc",    # ✅Province
@@ -101,6 +135,8 @@ def boards():
                 "status":         None,
             },
             "labels": {"done": "Done", "stuck": "Stuck"},
+            **VENDOR_RULES,
+            "country_language": "en",                 # its Land text column holds "Germany"
         },
         # Vendors' Leads - Address Master Board (Dev Sandbox). Same address column IDs as
         # the original; its own flag and location columns. No Land text column and no
@@ -109,7 +145,6 @@ def boards():
             "columns": {
                 "full_address":   "text_mkw9pw3m",    # ✅Vollständige Adresse — TRIGGER (mode "address")
                 "address_line_1": "text_mkw9v8an",    # ✅Adresszeile 1        — TRIGGER (mode "fields")
-                "address_line_2": "text_mkw9et45",    # ✅Adresszeile 2        — HERE's Ortsteil, only when empty
                 "postcode":       "text_mkxqtbr0",    # ✅Postleitzahl         — TRIGGER (mode "fields")
                 "city":           "text_mkyw1a7a",    # ✅Ort
                 "district":       "text_mkx4mpvc",    # ✅Landkreis
@@ -122,6 +157,7 @@ def boards():
                 "status":         None,
             },
             "labels": {"done": "Done", "stuck": "Stuck"},
+            **VENDOR_RULES,
         },
     }
 

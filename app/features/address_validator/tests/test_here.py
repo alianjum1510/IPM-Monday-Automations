@@ -8,16 +8,23 @@ from .conftest import FULL, HERE_BORSIG
 
 def test_parse_full_address_client_sheet_format():
     assert here.parse_full_address("Boschstraat 10, 6442, Pb Brunssum, Brunssum, Limburg, Niederlande") == \
-        {"query": "Boschstraat 10, 6442 PB Brunssum", "postcode": "6442 PB", "cc": "NLD", "street": "Boschstraat 10"}
+        {"query": "Boschstraat 10, 6442 PB Brunssum", "postcode": "6442 PB", "cc": "NLD", "street": "Boschstraat 10",
+         "parts": {"address_line_1": "Boschstraat 10", "postcode": "6442 PB", "city": "Brunssum",
+                   "district": "Brunssum", "state": "Limburg", "country": "Niederlande"}}
     assert here.parse_full_address("Urmonderbaan, 22, 6167, Rd Sittard-Geleen, Sittard-Geleen, Limburg, Niederlande") == \
         {"query": "Urmonderbaan 22, 6167 RD Sittard-Geleen", "postcode": "6167 RD", "cc": "NLD",
-         "street": "Urmonderbaan 22"}
+         "street": "Urmonderbaan 22",
+         "parts": {"address_line_1": "Urmonderbaan 22", "postcode": "6167 RD", "city": "Sittard-Geleen",
+                   "district": "Sittard-Geleen", "state": "Limburg", "country": "Niederlande"}}
     assert here.parse_full_address("Borsigstraße 15, 51381, Leverkusen, Leverkusen, North Rhine-Westphalia, Deutschland") == \
-        {"query": "Borsigstraße 15, 51381 Leverkusen", "postcode": "51381", "cc": "DEU", "street": "Borsigstraße 15"}
+        {"query": "Borsigstraße 15, 51381 Leverkusen", "postcode": "51381", "cc": "DEU", "street": "Borsigstraße 15",
+         "parts": {"address_line_1": "Borsigstraße 15", "postcode": "51381", "city": "Leverkusen",
+                   "district": "Leverkusen", "state": "North Rhine-Westphalia", "country": "Deutschland"}}
 
 
 def test_parse_full_address_free_text_fallback():
-    assert here.parse_full_address(FULL) == {"query": FULL, "postcode": "", "cc": "DEU", "street": "Borsigstraße 15"}
+    assert here.parse_full_address(FULL) == {"query": FULL, "postcode": "", "cc": "DEU", "street": "Borsigstraße 15",
+                                             "parts": None}
 
 
 def test_postcodes_match():

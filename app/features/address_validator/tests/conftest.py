@@ -113,8 +113,10 @@ class FakeBoard:
             "id": "111",
             "name": "Test",
             "board": {"id": board_id},
+            # The board's mapped columns, plus any other column the test fills (e.g. Address Line 2,
+            # which the app never maps or writes).
             "column_values": [{"id": cid, "text": values.get(cid, ""), "value": None, "type": "text"}
-                              for cid in boards()[board_id]["columns"].values() if cid],
+                              for cid in dict.fromkeys([*boards()[board_id]["columns"].values(), *values]) if cid],
         }
         self.mutations = []
         self.here_queries = []

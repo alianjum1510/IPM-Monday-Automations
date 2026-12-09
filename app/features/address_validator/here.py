@@ -2,6 +2,7 @@
 import json
 import math
 import re
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -28,6 +29,7 @@ STATE_EN = {
     "Bremen": "Bremen", "Hamburg": "Hamburg", "Mecklenburg-Vorpommern": "Mecklenburg-Vorpommern",
     "Saarland": "Saarland", "Schleswig-Holstein": "Schleswig-Holstein",
 }
+STATE_DE = {en: de for de, en in STATE_EN.items()}  # "North Rhine-Westphalia" -> "Nordrhein-Westfalen"
 
 # DE/AT/CH/BE/LU (4–5 digits) or NL ("6442" / "6442 PB").
 POSTCODE_RE = re.compile(r"[0-9]{4,5}|[0-9]{4}\s?[A-Za-z]{2}")
@@ -42,6 +44,39 @@ MAX_HOUSE_NUMBER_RANGE = 20
 
 def country_code_for(country_name):
     return COUNTRY_CODES.get(str(country_name or "").strip().lower(), "")
+
+
+def state_name(state, language):
+    """A German state in the board's language: "de" -> "Nordrhein-Westfalen", "en" ->
+    "North Rhine-Westphalia". Accepts either spelling; anything else is returned as is."""
+    state = str(state or "").strip()
+    if language == "de":
+        return STATE_DE.get(state, state)
+    return STATE_EN.get(state, state)
+
+
+def _norm_place(s):
+    """'Göppingen' -> 'goppingen', 'Weiden i.d. OPf.' -> 'weiden i d opf': case, accents, ß and punctuation ignored."""
+    s = unicodedata.normalize("NFKD", str(s or "").replace("ß", "ss"))
+    s = "".join(c for c in s if not unicodedata.combining(c)).casefold()
+    return " ".join(re.sub(r"[^0-9a-z]+", " ", s).split())
+
+
+def cities_match(user_city, *here_names):
+    """
+    Does HERE's place agree with the City a person typed? True when one of HERE's names
+    (its city, or its district/Ortsteil) equals the typed City, or one contains the other
+    as whole words ("Weiden" / "Weiden in der Oberpfalz", "Porcari (Lucca)" / "Porcari").
+    No typed City: nothing to disagree with.
+    """
+    user = _norm_place(user_city)
+    if not user:
+        return True
+    for name in here_names:
+        here = _norm_place(name)
+        if here and (here == user or f" {here} " in f" {user} " or f" {user} " in f" {here} "):
+            return True
+    return False
 
 
 def coord(v):
@@ -66,6 +101,9 @@ def parse_full_address(text):
 
     `street` is the street line as the user typed it (free text: the part before the
     first comma), so their house number can be kept (keep_house_number).
+
+    `parts` is what the user typed, per column, when the text has the board's format
+    (street, postcode, city, province, state, country); None for free text.
     """
     raw = str(text or "").strip()
     parts = [p.strip() for p in raw.split(",") if p.strip()]
@@ -81,9 +119,12 @@ def parse_full_address(text):
         if cc == "NLD" and re.fullmatch(r"[0-9]{4}", postcode) and m:
             postcode = f"{postcode} {m.group(1).upper()}"
             city = m.group(2)
-        return {"query": f"{street}, {postcode} {city}", "postcode": postcode, "cc": cc, "street": street}
+        typed = {"address_line_1": street, "postcode": postcode, "city": city,
+                 "district": parts[-3], "state": parts[-2], "country": parts[-1]}
+        return {"query": f"{street}, {postcode} {city}", "postcode": postcode, "cc": cc, "street": street,
+                "parts": typed}
 
-    return {"query": raw, "postcode": "", "cc": cc, "street": parts[0] if parts else ""}
+    return {"query": raw, "postcode": "", "cc": cc, "street": parts[0] if parts else "", "parts": None}
 
 
 def _norm_house_number(s):
@@ -99,7 +140,8 @@ def keep_house_number(user_line, here_street, here_number):
     Returns HERE's street + the user's house number, or None to use HERE's line as
     before: a plain number ("20" when HERE says 10), a range HERE's number is not in,
     a range wider than MAX_HOUSE_NUMBER_RANGE, no house number typed, or the same
-    number HERE has. A house number never makes an item Stuck.
+    number HERE has. A house number never makes an item Stuck. The same number in another
+    letter case ("30a", HERE "30A") keeps the user's spelling.
     """
     m = HOUSE_NUMBER_RE.search(str(user_line or ""))
     if not m or not here_street:
@@ -107,6 +149,8 @@ def keep_house_number(user_line, here_street, here_number):
     first, letter, separator, second = m.groups()
     user_number = m.group(0).strip()
     if _norm_house_number(user_number) == _norm_house_number(here_number):
+        if user_number != here_number and user_number.casefold() == str(here_number or "").casefold():
+            return f"{here_street} {user_number}"
         return None
     if not separator and not letter:
         return None  # a plain number: HERE decides, as before
@@ -159,12 +203,15 @@ def map_here_item(item):
         "address_line_1": " ".join(p for p in (ad.get("street"), ad.get("houseNumber")) if p),
         "street":    ad.get("street") or "",       # the two parts of address_line_1, for keep_house_number
         "house_number": ad.get("houseNumber") or "",
-        "address_line_2": ad.get("district") or "",  # Ortsteil; only boards that map the column get it
+        "locality":  ad.get("district") or "",     # Ortsteil, for cities_match only. Never written:
+                                                    # Address Line 2 is BC "Address 2", not a district.
         "postcode":  ad.get("postalCode") or "",
         "city":      ad.get("city") or "",
         "district":  ad.get("county") or "",
         "state":     STATE_EN.get(ad.get("state")) or ad.get("state") or "",
+        "state_de":  ad.get("state") or "",        # HERE's own (lang=de) name; service.localize picks per board
         "country":   ad.get("countryName") or "",
+        "country_code": ad.get("countryCode") or "",
         "country_flag": country_value(ad.get("countryCode")),  # monday country column; only boards that map it
         "latitude":  coord(pos.get("lat")),
         "longitude": coord(pos.get("lng")),

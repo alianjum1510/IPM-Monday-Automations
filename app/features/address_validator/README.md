@@ -84,10 +84,36 @@ Its `country` is `None` in `boards.py`, so the country goes to the flag column o
 **Search country** (Validate mode): HERE searches in the country from the Land text column, else
 from the flag column (`alpha3_for`, e.g. "Pakistan" → `PAK`), else worldwide.
 
-**Adresszeile 2** (boards `5099246179` and `5094089644`, `text_mkw9et45`): both modes write HERE's `district`
-(the Ortsteil, e.g. `Wiesdorf`) there, but only while the column is empty — a hand-typed `c/o …`
-or `2. Etage` is never overwritten. HERE has no real "line 2"; when it has no Ortsteil, nothing
-is written. Boards that don't map `address_line_2` are unaffected.
+**Address Line 2 / Adresszeile 2** (`text_mkw9et45`) is never written, on any board. It is BC's
+"Address 2" (c/o, floor). HERE's Ortsteil used to go there; that stopped on 09.12.2026 (Kapil's report).
+
+## Per-board rules (`boards.py`)
+
+| Rule | 5094089644, 5108088472, 5099246179 (vendor/BC + dev) | 5063711037, 5090777446 |
+|---|---|---|
+| `user_values_win` | **on** | off (original behaviour: HERE's answer refreshes the columns) |
+| `state_language` | `de` (Nordrhein-Westfalen) | `en` (North Rhine-Westphalia) |
+| `country_language` (Land text) | `en` on 5094089644 ("Germany"); the others have no Land text column | `de` (HERE's "Deutschland") |
+| `fill_province` | off: HERE has only "Solingen", the board wants "Kreisfreie Stadt Solingen" | on |
+
+With `user_values_win`:
+
+- A value a person typed is **never replaced**. HERE fills only empty City / State / Land (and
+  Province where `fill_province`), and always supplies Lat/Lng, the pin and the country flag.
+  To have the validator refill a column (e.g. after a move), clear it.
+- **Validate** asks HERE for `Address Line 1, Postcode City`. A HERE answer whose city (or
+  Ortsteil) differs from the row's City is rejected like a postcode mismatch — Stuck, nothing
+  written. (EVB: without the City, HERE put Zillenhardtstraße 46, 73037 in Eschenbach.)
+- **Complete Address** is rebuilt from the row's own columns, in the board order `Street, Postcode,
+  City, Province, State, Deutschland`, and **only** when it no longer starts with Address Line 1 or
+  lacks the Postcode. Otherwise the person's wording stays.
+- **Fill**: a Complete Address typed in that 6-part format sets Address Line 1, Postcode, City,
+  Province and State as typed (an English state becomes German), so correcting Complete Address
+  corrects the row. The follow-up Validate run then finds nothing to change. Free text only fills
+  empty columns, and the row's own Postcode must agree with HERE's.
+
+On every board: the user's house-number spelling is kept when HERE differs only in case
+(`30a`, not `30A`), and runs for the same item take turns (a pasted address starts three at once).
 
 ## What changed from the old app
 
@@ -121,3 +147,4 @@ same board at the same time.
 
 HERE and monday are faked behind `urllib.request.urlopen`; nothing reaches HERE or a real board.
 The old app's 21 tests are ported case for case (`test_here.py`, `test_modes.py`).
+`test_kapil_report.py` covers the report of 09.12.2026 with his rows and HERE's real answers.

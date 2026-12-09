@@ -63,7 +63,9 @@ def test_heres_line_is_used_as_before(user_line, here_street, here_number):
 # ---------- through the app ----------
 
 def test_stiebling_on_the_vendors_board_keeps_the_range(board):
-    """The reported bug: Address Line 1 edited → Full Address and the pin lost '-12'."""
+    """The reported bug: Address Line 1 edited → Full Address and the pin lost '-12'.
+    This board keeps what people typed: HERE fills the empty City and State (German) and
+    never Province; Complete Address is built from the row's own columns."""
     board.new_item({V["address_line_1"]: "Jean-Vogel-Straße 10-12", V["postcode"]: "44625",
                     V["country"]: "Deutschland"}, VENDORS_BOARD_ID)
     r = run(board.block_payload(VENDORS_BOARD_ID), "fields")
@@ -71,7 +73,7 @@ def test_stiebling_on_the_vendors_board_keeps_the_range(board):
     assert r["isComplete"] is True
     assert board.text(V["address_line_1"]) == "Jean-Vogel-Straße 10-12"
     assert board.text(V["full_address"]) == \
-        "Jean-Vogel-Straße 10-12, 44625, Herne, Herne, North Rhine-Westphalia, Deutschland"
+        "Jean-Vogel-Straße 10-12, 44625, Herne, Nordrhein-Westfalen, Deutschland"
     assert board.text(V["location"]) == "Jean-Vogel-Straße 10-12, 44625 Herne, Deutschland"
     assert board.mutations[0][V["location"]]["street"]["long_name"] == "Jean-Vogel-Straße 10-12"
     assert board.text(V["city"]) == "Herne"

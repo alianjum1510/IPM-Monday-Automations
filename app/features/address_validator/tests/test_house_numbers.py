@@ -88,14 +88,15 @@ def test_messink_keeps_the_range(board):
     assert board.text(C["status"]) == "Complete"
 
 
-def test_a_number_here_does_not_confirm_uses_heres_answer_as_before(board):
-    """User typed 20-22, HERE found building 10: HERE's answer is used, as before; not Stuck."""
+def test_a_number_here_does_not_confirm_keeps_the_typed_range(board):
+    """User typed 20-22, HERE found building 10: the typed number wins (Kapil's rule on every
+    board since 09.12.2026); not Stuck."""
     board.new_item({C["address_line_1"]: "Jean-Vogel-Straße 20-22", C["postcode"]: "44625"})
     r = run(board.block_payload(), "fields")
 
     assert r["isComplete"] is True
     assert board.text(C["address_line_1"]) == "Jean-Vogel-Straße 20-22"  # Address Line 1 is never overwritten here
-    assert board.text(C["full_address"]).startswith("Jean-Vogel-Straße 10, 44625, Herne, ")
+    assert board.text(C["full_address"]).startswith("Jean-Vogel-Straße 20-22, 44625, Herne, ")
     assert board.text(C["status"]) == "Complete"
 
 
@@ -119,8 +120,8 @@ def test_ranges_do_not_start_a_write_loop_after_restart(board):
 
     service.recent_writes.clear()
     r1 = run(board.block_payload(), "fields")
-    assert r1["written"] == [C["full_address"], C["location"]]  # Full Address normalised once
-    assert board.text(C["full_address"]).startswith("Laurenzistraße 15–17, 96129, Strullendorf, ")
+    assert r1["written"] == []  # the typed Full Address still matches Line 1 / Postcode: kept
+    assert board.text(C["full_address"]) == "Laurenzistraße 15–17, 96129 Strullendorf, Germany"
 
     service.recent_writes.clear()
     assert run(board.block_payload(), "address")["written"] == []

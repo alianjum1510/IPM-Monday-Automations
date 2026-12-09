@@ -89,12 +89,15 @@ from the flag column (`alpha3_for`, e.g. "Pakistan" → `PAK`), else worldwide.
 
 ## Per-board rules (`boards.py`)
 
-| Rule | 5094089644, 5108088472, 5099246179 (vendor/BC + dev) | 5063711037, 5090777446 |
-|---|---|---|
-| `user_values_win` | **on** | off (original behaviour: HERE's answer refreshes the columns) |
-| `state_language` | `de` (Nordrhein-Westfalen) | `en` (North Rhine-Westphalia) |
-| `country_language` (Land text) | `en` on 5094089644 ("Germany"); the others have no Land text column | `de` (HERE's "Deutschland") |
-| `fill_province` | off: HERE has only "Solingen", the board wants "Kreisfreie Stadt Solingen" | on |
+Since 09.12.2026 `user_values_win` is **on for every board** (Kapil's report); each board keeps
+its own format:
+
+| Rule | 5094089644, 5109622287 (production copy), 5108088472, 5099246179 (vendor/BC + dev) | 5063711037 (original) | 5090777446 (replica) |
+|---|---|---|---|
+| `user_values_win` | **on** | **on** | **on** |
+| `state_language` | `de` (Nordrhein-Westfalen) | `de` | `en` (its states are "Saxony", "Thuringia") |
+| `country_language` (Land text) | `en` on 5094089644 / 5109622287 ("Germany"); the others have no Land text column | `de` ("Deutschland") | `de` |
+| `fill_province` | off: HERE has only "Solingen", the board wants "Kreisfreie Stadt Solingen" | on (HERE-style short names) | on |
 
 With `user_values_win`:
 

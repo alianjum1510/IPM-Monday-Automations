@@ -52,7 +52,7 @@ def test_loop_stops_after_restart(board):
     service.recent_writes.clear()  # simulate restart: echo arrives at a fresh instance
     r1 = run(board.event(C["address_line_1"]))
     assert r1["mode"] == "fields"
-    assert r1["written"] == [C["full_address"], C["location"]]  # only Full Address (+ pin) gets normalised
+    assert r1["written"] == []  # the typed Full Address still matches Line 1 / Postcode: kept
 
     service.recent_writes.clear()
     r2 = run(board.event(C["full_address"]))
@@ -71,7 +71,7 @@ def test_fields_edit_refreshes_others_not_inputs(board):
     assert board.text(C["address_line_1"]) == "Borsigstr. 15"  # user's input kept
     assert board.text(C["city"]) == "Leverkusen"
     assert board.text(C["full_address"]) == \
-        "Borsigstraße 15, 51381, Leverkusen, Leverkusen, North Rhine-Westphalia, Deutschland"
+        "Borsigstr. 15, 51381, Leverkusen, Leverkusen, North Rhine-Westphalia, Deutschland"  # built from the row
     assert board.text(C["status"]) == "Complete"
 
 

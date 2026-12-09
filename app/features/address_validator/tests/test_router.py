@@ -27,7 +27,7 @@ def test_validate_runs_the_fields_mode(board):
 
     assert board.here_queries[0]["q"] == "Borsigstr. 15, 51381"
     assert board.text(C["address_line_1"]) == "Borsigstr. 15", "fields mode never overwrites its inputs"
-    assert board.text(C["full_address"]).startswith("Borsigstraße 15, 51381, Leverkusen")
+    assert board.text(C["full_address"]).startswith("Borsigstr. 15, 51381, Leverkusen"), "rebuilt from the row"
 
 
 def test_the_same_item_does_different_things_by_route(board):
@@ -36,12 +36,13 @@ def test_the_same_item_does_different_things_by_route(board):
 
     board.new_item(values)
     post(board, FILL)
-    assert board.text(C["address_line_1"]) == "Borsigstraße 15"
+    assert board.here_queries[-1]["q"] == FULL, "fill asks HERE with the Full Address"
     assert board.text(C["full_address"]) == FULL
 
     board.new_item(values)
     post(board, AUTO)
-    assert board.text(C["address_line_1"]) == "Old Street 1", "auto picks fields mode when both are filled"
+    assert board.here_queries[-1]["q"] == "Old Street 1, 51381", "auto picks fields mode when both are filled"
+    assert board.text(C["address_line_1"]) == "Old Street 1"
 
 
 def test_auto_route_follows_the_old_action_url(board):
@@ -242,7 +243,7 @@ SANDBOX = "5099246179"
 LINE_2 = "text_mkw9et45"
 
 
-@pytest.mark.parametrize("board_id", [SANDBOX, "5094089644", "5108088472"])
+@pytest.mark.parametrize("board_id", [SANDBOX, "5094089644", "5108088472", "5109622287"])
 @pytest.mark.parametrize("path", [FILL, VALIDATE])
 def test_address_line_2_is_never_written(board, board_id, path):
     """HERE has an Ortsteil ("Wiesdorf"); it used to land in Address Line 2 and from there in BC."""

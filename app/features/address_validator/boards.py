@@ -76,6 +76,11 @@ def _boards():
                 "done":  setting("ADDRESS_DONE_STATUS_LABEL", default="Done"),
                 "stuck": setting("ADDRESS_STUCK_STATUS_LABEL", default="Stuck"),
             },
+            # Kapil's rules here too (09.12.2026). Its states are German ("Sachsen-Anhalt",
+            # "Nordrhein-Westfalen"); its Province holds HERE-style short names, so an empty
+            # one is still filled (a filled one is never overwritten).
+            **VENDOR_RULES,
+            "fill_province": True,
         },
         # Address Master Board (replica)
         "5090777446": {
@@ -93,6 +98,11 @@ def _boards():
                 "status":         "color_mm00ymfp",   # Address Check
             },
             "labels": {"done": "Complete", "stuck": "Stuck"},
+            # Kapil's rules here too (09.12.2026), in this board's own format: English states
+            # ("Saxony", "Thuringia") and HERE-style short Province names.
+            **VENDOR_RULES,
+            "state_language": "en",
+            "fill_province": True,
         },
         # ✅ (Dev) Sandbox Address Master Board. Duplicated from the original, so it kept
         # its column IDs; only the location column is new.
@@ -158,6 +168,30 @@ def _boards():
             },
             "labels": {"done": "Done", "stuck": "Stuck"},
             **VENDOR_RULES,
+        },
+        # 📍Address Master Board (Production Environment workspace), a copy of the ✅Sandbox
+        # Address Master Board 5094089644: same column IDs and location column, and the same
+        # automations (Complete Address / Address Line 1 / Postcode changed, item created).
+        # color_mm0851fj is "Get Sales Area" here too, so no address status column. Without this
+        # entry the board fell back to 5063711037's mapping and the old overwrite behaviour.
+        "5109622287": {
+            "columns": {
+                "full_address":   "text_mkw9pw3m",    # ✅Complete Address✅ — TRIGGER
+                "address_line_1": "text_mkw9v8an",    # ✅Address Line 1     — TRIGGER
+                "postcode":       "text_mkxqtbr0",    # ✅Postcode (text)    — TRIGGER
+                "city":           "text_mkyw1a7a",    # ✅City
+                "district":       "text_mkx4mpvc",    # ✅Province
+                "state":          "text_mkx5m5c3",    # ✅State
+                "country":        "text_mkywm44h",    # Land (text)
+                "country_flag":   "country_mm2ghytw", # ✅Country (country column, flag)
+                "latitude":       "numeric_mkw9x7h5", # ✅Latitude
+                "longitude":      "numeric_mkw94cck", # ✅Longitude
+                "location":       "location_mm4sptqw",
+                "status":         None,
+            },
+            "labels": {"done": "Done", "stuck": "Stuck"},
+            **VENDOR_RULES,
+            "country_language": "en",                 # same as the sandbox: Land holds "Germany"
         },
     }
 

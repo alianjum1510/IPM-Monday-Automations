@@ -355,3 +355,55 @@ def test_cities_match(user_city, here_names, match):
 ])
 def test_state_name(state, language, expected):
     assert here.state_name(state, language) == expected
+
+
+# ---------- the production copy 5109622287 behaves like the sandbox ----------
+
+PRODUCTION = "5109622287"
+
+
+def test_production_board_has_the_sandbox_columns_and_rules():
+    """📍Address Master Board (Production Environment) is a copy of the sandbox: same column IDs,
+    same rules. It used to fall back to 5063711037's mapping (English state, overwrite)."""
+    sandbox, production = boards()[VENDORS], boards()[PRODUCTION]
+    assert production == sandbox
+
+
+@pytest.mark.parametrize("name", ROWS)
+def test_production_board_keeps_a_fully_typed_row(here_answers, name):
+    board = here_answers
+    board.new_item(kapil_row(*ROWS[name]), PRODUCTION)
+    typed = user_values(board)
+
+    r = run(board, "fields", PRODUCTION)
+
+    assert r["isComplete"] is True, r.get("reason")
+    assert user_values(board) == typed
+    assert written_columns(board) <= DERIVED
+
+
+def test_production_board_fills_an_empty_state_in_german(here_answers):
+    board = here_answers
+    board.new_item({V["address_line_1"]: "Paul-Klinger-Straße 1", V["postcode"]: "45127", V["city"]: "Essen"},
+                   PRODUCTION)
+    run(board, "fields", PRODUCTION)
+
+    assert board.text(V["state"]) == "Nordrhein-Westfalen"
+    assert board.text(V["country"]) == "Germany"
+    assert board.text(V["district"]) == ""
+    assert LINE_2 not in written_columns(board)
+
+
+# ---------- the two original boards follow the same rule, in their own format ----------
+
+@pytest.mark.parametrize("board_id, state", [("5063711037", "Nordrhein-Westfalen"), ("5090777446", "North Rhine-Westphalia")])
+def test_original_boards_keep_typed_values_and_fill_empty_ones_in_their_format(here_answers, board_id, state):
+    board = here_answers
+    cols = boards()[board_id]["columns"]
+    board.new_item({cols["address_line_1"]: "Paul-Klinger-Straße 1", cols["postcode"]: "45127",
+                    cols["city"]: "Essen", cols["district"]: "Kreisfreie Stadt Essen"}, board_id)
+    run(board, "fields", board_id)
+
+    assert board.text(cols["district"]) == "Kreisfreie Stadt Essen", "a typed Province is never replaced"
+    assert board.text(cols["state"]) == state, "an empty State is filled in the board's language"
+    assert board.text(cols["address_line_1"]) == "Paul-Klinger-Straße 1"
